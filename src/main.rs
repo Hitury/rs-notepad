@@ -18,6 +18,7 @@ const TITLE_BAR_HEIGHT: f32 = 38.0;
 struct Wisp {
     text: Entity<EditorState>,
     word_wrap: bool,
+    markdown_preview: bool,
     line_numbers: bool,
 }
 
@@ -33,6 +34,7 @@ impl Wisp {
             }),
             word_wrap: true,
             line_numbers: false,
+            markdown_preview: false,
         }
     }
 
@@ -43,37 +45,37 @@ impl Wisp {
         cx.notify();
     }
 
-    fn save(&mut self, cx: &mut Context<Self>) {
+    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let content = self.text.read(cx).value().to_string();
 
+        let file = rfd::AsyncFileDialog::new()
+            .set_parent(window)
+            .set_title("Save Note")
+            .set_file_name("untitled.md")
+            .add_filter("Markdown", &["md", "markdown"])
+            .add_filter("Text Files", &["txt"])
+            .save_file();
+
         cx.spawn(async move |_, _| {
-            let file = rfd::AsyncFileDialog::new()
-                .set_title("Save Note")
-                .set_file_name("untitled.md")
-                .add_filter("Markdown", &["md", "markdown"])
-                .add_filter("Text Files", &["txt"])
-                .save_file()
-                .await;
-
-            let Some(file) = file else { return };
-
-            match file.write(content.as_bytes()).await {
-                Ok(()) => println!("Saved: {}", file.path().display()),
-                Err(err) => eprintln!("Save failed: {err}"),
+            if let Some(file) = file.await {
+                // let _ = std::fs::write(file.path(), content);
+                let _ = file.write(content.as_bytes()).await;
             }
         })
         .detach();
     }
 
     fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |this, cx| {
-            let file = rfd::AsyncFileDialog::new()
-                .set_title("Open Note")
-                .add_filter("Notes", &["md", "markdown", "txt"])
-                .pick_file()
-                .await;
+        let pick_future = rfd::AsyncFileDialog::new()
+            .set_parent(window)
+            .set_title("Open Note")
+            .add_filter("Notes", &["md", "markdown", "txt"])
+            .pick_file();
 
-            let Some(file) = file else { return };
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(file) = pick_future.await else {
+                return;
+            };
             let path = file.path().to_path_buf();
 
             let result = cx
@@ -104,21 +106,30 @@ impl Wisp {
         cx.notify();
     }
 
-    fn toggle_line_numbers(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.line_numbers = !self.line_numbers;
-        let enabled = self.line_numbers;
+    fn toggle_md_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.markdown_preview = !self.markdown_preview;
+        let enabled = self.markdown_preview;
         self.text.update(cx, |text, cx| {
-            text.set_line_number(enabled, window, cx);
+            //md preview logic
         });
         cx.notify();
     }
+
+    // fn toggle_line_numbers(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    //     self.line_numbers = !self.line_numbers;
+    //     let enabled = self.line_numbers;
+    //     self.text.update(cx, |text, cx| {
+    //         text.set_line_number(enabled, window, cx);
+    //     });
+    //     cx.notify();
+    // }
 
     fn render_titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let file_view = cx.entity();
         let edit_view = cx.entity();
         let view_menu = cx.entity();
         let word_wrap = self.word_wrap;
-        let line_numbers = self.line_numbers;
+        let markdown_preview = self.markdown_preview;
 
         TitleBar::new()
             .h(px(TITLE_BAR_HEIGHT))
@@ -144,8 +155,8 @@ impl Wisp {
                                 ))
                                 .item(PopupMenuItem::new("Save...").on_click(window.listener_for(
                                     &file_view,
-                                    |this, _, _, cx| {
-                                        this.save(cx);
+                                    |this, _, window, cx| {
+                                        this.save(window, cx);
                                     },
                                 )))
                                 .separator()
@@ -201,14 +212,14 @@ impl Wisp {
                                     ),
                                 )
                                 .item(
-                                    PopupMenuItem::new(if line_numbers {
-                                        "Hide Line Numbers"
+                                    PopupMenuItem::new(if markdown_preview {
+                                        "Enable Markdown Preview"
                                     } else {
-                                        "Show Line Numbers"
+                                        "Disable Markdown Preview"
                                     })
                                     .on_click(
                                         window.listener_for(&view_menu, |this, _, window, cx| {
-                                            this.toggle_line_numbers(window, cx);
+                                            this.toggle_md_preview(window, cx);
                                         }),
                                     ),
                                 )
@@ -218,7 +229,6 @@ impl Wisp {
     }
 
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        // Center the title across the header, not the remaining flex space.
         div()
             .relative()
             .w_full()
@@ -261,7 +271,7 @@ impl Render for Wisp {
                     Editor::new(&self.text)
                         .flex_1()
                         .h_full()
-                        .bordered(true)
+                        .bordered(false)
                         .bg(cx.theme().secondary)
                         .border_color(cx.theme().border)
                         .rounded(px(5.0))
@@ -310,7 +320,9 @@ fn main() {
         configure_markdown();
         Theme::change(ThemeMode::Dark, None, cx);
 
-        ThemeRegistry::global_mut(cx).load_themes_from_str(include_str!("./themes/theme.json"));
+        ThemeRegistry::global_mut(cx)
+            .load_themes_from_str(include_str!("./themes/theme.json"))
+            .expect("Failed to load embedded theme");
 
         let theme = ThemeRegistry::global(cx)
             .themes()
