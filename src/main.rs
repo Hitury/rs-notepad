@@ -1,4 +1,10 @@
+mod settings;
+
 use gpui_kit::component::Sizable;
+use gpui_kit::component::{
+    setting::{SettingField, SettingGroup, SettingItem, SettingPage, Settings},
+    theme::ActiveTheme,
+};
 use gpui_kit::*;
 use gpui_kit::{
     base::StyledExt,
@@ -8,7 +14,7 @@ use gpui_kit::{
         highlighter::LanguageRegistry,
         input::{Editor, EditorState},
         menu::{DropdownMenu, PopupMenuItem},
-        theme::{ActiveTheme, Theme, ThemeRegistry},
+        theme::{Theme, ThemeRegistry},
     },
 };
 
@@ -20,6 +26,7 @@ struct Wisp {
     word_wrap: bool,
     markdown_preview: bool,
     line_numbers: bool,
+    show_settings: bool,
 }
 
 impl Wisp {
@@ -35,6 +42,7 @@ impl Wisp {
             word_wrap: true,
             line_numbers: false,
             markdown_preview: false,
+            show_settings: false,
         }
     }
 
@@ -106,6 +114,11 @@ impl Wisp {
         cx.notify();
     }
 
+    fn toggle_settings(&mut self, cx: &mut Context<Self>) {
+        self.show_settings = !self.show_settings;
+        cx.notify();
+    }
+
     fn toggle_md_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.markdown_preview = !self.markdown_preview;
         let enabled = self.markdown_preview;
@@ -157,6 +170,13 @@ impl Wisp {
                                     &file_view,
                                     |this, _, window, cx| {
                                         this.save(window, cx);
+                                    },
+                                )))
+                                .separator()
+                                .item(PopupMenuItem::new("Settings").on_click(window.listener_for(
+                                    &file_view,
+                                    |this, _, _, cx| {
+                                        this.toggle_settings(cx);
                                     },
                                 )))
                                 .separator()
@@ -228,6 +248,86 @@ impl Wisp {
             )
     }
 
+    fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_shrink_0()
+                    .p_2()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .child(
+                        Button::new("back-to-editor")
+                            .ghost()
+                            .label("← Back to Editor")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.show_settings = false;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(div().flex_1().min_h_0().overflow_hidden().child(
+                Settings::new("wisp-settings").pages(vec![
+                                SettingPage::new("General")
+                                    .default_open(true)
+                                    .resettable(false)
+                                    .group(
+                                        SettingGroup::new()
+                                            .title("Application")
+                                            .item(
+                                                SettingItem::new(
+                                                    "Preferences",
+                                                    SettingField::render(
+                                                        |_, _, _| {
+                                                            "Coming soon"
+                                                        },
+                                                    ),
+                                                ),
+                                            ),
+                                    ),
+                                SettingPage::new("Editor")
+                                    .resettable(false)
+                                    .group(
+                                        SettingGroup::new()
+                                            .title("Editor Preferences")
+                                            .items(vec![
+                                                SettingItem::new(
+                                                    "Word Wrap",
+                                                    SettingField::render(
+                                                        |_, _, _| "Coming soon",
+                                                    ),
+                                                ),
+                                                SettingItem::new(
+                                                    "Line Numbers",
+                                                    SettingField::render(
+                                                        |_, _, _| "Coming soon",
+                                                    ),
+                                                ),
+                                            ]),
+                                    ),
+                                SettingPage::new("Appearance")
+                                    .resettable(false)
+                                    .group(
+                                        SettingGroup::new()
+                                            .title("Theme")
+                                            .item(
+                                                SettingItem::new(
+                                                    "Color Theme",
+                                                    SettingField::render(
+                                                        |_, _, _| "Coming soon",
+                                                    ),
+                                                ),
+                                            ),
+                                    ),
+                            ]),
+            ))
+    }
+
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .relative()
@@ -258,6 +358,21 @@ impl Wisp {
 
 impl Render for Wisp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let content = if self.show_settings {
+            self.render_settings(cx).into_any_element()
+        } else {
+            Editor::new(&self.text)
+                .flex_1()
+                .h_full()
+                .bordered(false)
+                .bg(cx.theme().secondary)
+                .border_color(cx.theme().border)
+                .rounded(px(5.0))
+                .text_color(cx.theme().foreground)
+                .aria_label("Markdown editor")
+                .into_any_element()
+        };
+
         div()
             .flex()
             .flex_col()
@@ -267,17 +382,13 @@ impl Render for Wisp {
             .text_color(cx.theme().foreground)
             .child(self.render_header(cx))
             .child(
-                div().flex().flex_col().flex_1().min_h_0().p_0().child(
-                    Editor::new(&self.text)
-                        .flex_1()
-                        .h_full()
-                        .bordered(false)
-                        .bg(cx.theme().secondary)
-                        .border_color(cx.theme().border)
-                        .rounded(px(5.0))
-                        .text_color(cx.theme().foreground)
-                        .aria_label("Markdown editor"),
-                ),
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .child(content),
             )
     }
 }
@@ -328,7 +439,7 @@ fn main() {
             .themes()
             .get("Phantom")
             .cloned()
-            .expect("Phantom theme not found");
+            .expect("Theme not found");
 
         Theme::update(cx, |current| {
             current.apply_config(&theme);
