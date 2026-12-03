@@ -1,6 +1,4 @@
-mod settings;
-
-use gpui_kit::component::Sizable;
+// use gpui_kit::component::Sizable;
 use gpui_kit::component::{
     setting::{SettingField, SettingGroup, SettingItem, SettingPage, Settings},
     theme::ActiveTheme,
@@ -25,7 +23,6 @@ struct Wisp {
     text: Entity<EditorState>,
     word_wrap: bool,
     markdown_preview: bool,
-    line_numbers: bool,
     show_settings: bool,
 }
 
@@ -40,7 +37,6 @@ impl Wisp {
                     .scroll_bounce(true)
             }),
             word_wrap: true,
-            line_numbers: false,
             markdown_preview: false,
             show_settings: false,
         }
@@ -122,20 +118,9 @@ impl Wisp {
     fn toggle_md_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.markdown_preview = !self.markdown_preview;
         let enabled = self.markdown_preview;
-        self.text.update(cx, |text, cx| {
-            //md preview logic
-        });
+        self.text.update(cx, |text, cx| {});
         cx.notify();
     }
-
-    // fn toggle_line_numbers(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-    //     self.line_numbers = !self.line_numbers;
-    //     let enabled = self.line_numbers;
-    //     self.text.update(cx, |text, cx| {
-    //         text.set_line_number(enabled, window, cx);
-    //     });
-    //     cx.notify();
-    // }
 
     fn render_titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let file_view = cx.entity();
@@ -281,7 +266,7 @@ impl Wisp {
                                             .title("Application")
                                             .item(
                                                 SettingItem::new(
-                                                    "Preferences",
+                                                    "Placeholder",
                                                     SettingField::render(
                                                         |_, _, _| {
                                                             "Coming soon"
@@ -297,17 +282,11 @@ impl Wisp {
                                             .title("Editor Preferences")
                                             .items(vec![
                                                 SettingItem::new(
-                                                    "Word Wrap",
+                                                    "Placeholder",
                                                     SettingField::render(
                                                         |_, _, _| "Coming soon",
                                                     ),
-                                                ),
-                                                SettingItem::new(
-                                                    "Line Numbers",
-                                                    SettingField::render(
-                                                        |_, _, _| "Coming soon",
-                                                    ),
-                                                ),
+                                                )
                                             ]),
                                     ),
                                 SettingPage::new("Appearance")
@@ -317,7 +296,7 @@ impl Wisp {
                                             .title("Theme")
                                             .item(
                                                 SettingItem::new(
-                                                    "Color Theme",
+                                                    "Placeholder",
                                                     SettingField::render(
                                                         |_, _, _| "Coming soon",
                                                     ),
@@ -372,7 +351,6 @@ impl Render for Wisp {
                 .aria_label("Markdown editor")
                 .into_any_element()
         };
-
         div()
             .flex()
             .flex_col()
