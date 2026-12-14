@@ -1,3 +1,6 @@
+#[path = "modules/file.rs"]
+mod file;
+
 // use gpui_kit::component::Sizable;
 use gpui_kit::component::{
     setting::{SettingField, SettingGroup, SettingItem, SettingPage, Settings},
@@ -62,7 +65,6 @@ impl Wisp {
 
         cx.spawn(async move |_, _| {
             if let Some(file) = file.await {
-                // let _ = std::fs::write(file.path(), content);
                 let _ = file.write(content.as_bytes()).await;
             }
         })
@@ -95,7 +97,7 @@ impl Wisp {
                         cx.notify();
                     });
                 }
-                Err(err) => eprintln!("Open failed: {err}"),
+                Err(err) => eprintln!("Open error: {}", err),
             }
         })
         .detach();
@@ -261,6 +263,7 @@ impl Wisp {
                                 SettingPage::new("General")
                                     .default_open(true)
                                     .resettable(false)
+                                    .title("Settings")
                                     .group(
                                         SettingGroup::new()
                                             .title("Application")
